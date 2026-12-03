@@ -2,6 +2,8 @@
   <img src="https://cdn.jsdelivr.net/npm/create-dda-stack@latest/assets/banner.svg" alt="LET PLAY !" width="800">
 </p>
 
+> Also by me: [**rn-easy-ai**](https://www.npmjs.com/package/rn-easy-ai), offline on-device AI for React Native (Vietnamese TTS, speaker verification, OCR, ONNX inference).
+
 # create-dda-stack
 
 Build a React Native **superapp** in one command: a host app that loads mini-apps over the network, with Re.Pack and Module Federation already set up.

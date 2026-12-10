@@ -110,6 +110,8 @@ export async function maybeInstallAndFinish(
           pc.dim('  # Or use Swift Package Manager instead of CocoaPods (opt-in, RN 0.89+):'),
           pc.dim('  #   npx react-native spm add --deintegrate  # switch once; then `npx react-native spm` replaces pod install'),
           pc.dim('  #   npx react-native spm deinit             # switch back; then pod install again'),
+          pc.dim('  #   On SPM, open ios/*.xcodeproj (no .xcworkspace). async-storage needs a scaffolded Package.swift'),
+          pc.dim('  #   saved as a patch: https://github.com/ducdinh-codehub/dda-stack#swift-package-manager-on-ios'),
         );
       }
     }

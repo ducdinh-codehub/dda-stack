@@ -20,6 +20,7 @@ Setting up Module Federation in React Native by hand is slow and easy to get wro
 - [Build a superapp](#build-a-superapp)
 - [Secure storage with Keychain](#secure-storage-with-keychain)
 - [Native code in Rust](#native-code-in-rust)
+- [Swift Package Manager on iOS](#swift-package-manager-on-ios)
 - [Check before you submit](#check-before-you-submit)
 - [Pick a stack](#pick-a-stack)
 - [What you get](#what-you-get)
@@ -130,6 +131,59 @@ After changing the Rust code, run `build:rust` again, then rebuild the app.
 - **Superapps**: the module goes in the host only. Mini-apps are JS bundles and can't carry native code.
 - **No binding generator**: Rust is called through plain C functions on iOS and JNI on Android, so you can read every line.
 - **Adding your own functions**: follow the steps in `modules/rust-core/README.md`.
+
+## Swift Package Manager on iOS
+
+React Native 0.89+ can use Swift Package Manager (SPM) instead of CocoaPods. It's opt-in: new `rn-cli` projects still start on CocoaPods. Run these from the project folder after installing dependencies:
+
+```bash
+npx react-native spm add --deintegrate   # switch once (removes CocoaPods from the Xcode project, keeps the Podfile)
+npx react-native spm                     # use instead of pod install: after a fresh clone or a React Native upgrade
+npx react-native spm deinit              # switch back to CocoaPods, then run pod install
+```
+
+On SPM, open `ios/<AppName>.xcodeproj` in Xcode. There's no `.xcworkspace`: that file comes from CocoaPods.
+
+### Libraries without SPM support
+
+Every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. `npx react-native spm scaffold` generates it, but inside `node_modules`, so it's gone after the next install. Save it as a patch with your package manager:
+
+**npm** (needs `package-lock.json`):
+
+```bash
+npx react-native spm scaffold
+npm i -D patch-package
+npx patch-package @react-native-async-storage/async-storage
+npm pkg set scripts.postinstall="patch-package"
+```
+
+**yarn** (3 or 4):
+
+```bash
+npx react-native spm scaffold
+yarn patch @react-native-async-storage/async-storage   # prints a temporary folder
+cp node_modules/@react-native-async-storage/async-storage/Package.swift <that folder>/
+yarn patch-commit -s <that folder>
+```
+
+**pnpm**:
+
+```bash
+npx react-native spm scaffold
+pnpm patch @react-native-async-storage/async-storage   # prints a temporary folder
+cp node_modules/@react-native-async-storage/async-storage/Package.swift <that folder>/
+pnpm patch-commit <that folder>
+```
+
+**bun**:
+
+```bash
+bun patch @react-native-async-storage/async-storage    # makes the package editable in place
+npx react-native spm scaffold
+bun patch --commit node_modules/@react-native-async-storage/async-storage
+```
+
+Then run `npx react-native spm` and commit `patches/` and `package.json`. Do the same for any other native library that reports a missing `Package.swift`, and again after upgrading a patched library, since each patch is tied to one version.
 
 ## Check before you submit
 

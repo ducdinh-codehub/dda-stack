@@ -115,3 +115,33 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -50
           exit "${PIPESTATUS[0]}"
+
+  # rn-cli with --spm: the CLI moves iOS to Swift Package Manager and patches
+  # libraries without a Package.swift, so there's no pod install and no workspace.
+  ios-spm:
+    name: iOS / rn-cli --spm
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Generate project
+        working-directory: ${{ runner.temp }}
+        run: node "$GITHUB_WORKSPACE/dist/index.js" app --stack rn-cli --state zustand --pm npm --spm --install --yes
+
+      - name: xcodebuild (simulator, unsigned)
+        working-directory: ${{ runner.temp }}/app/ios
+        run: |
+          project=$(ls -d *.xcodeproj | head -1)
+          xcodebuild -project "$project" -scheme "${project%.xcodeproj}" \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -50
+          exit "${PIPESTATUS[0]}"

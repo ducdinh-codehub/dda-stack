@@ -20,6 +20,7 @@ Setting up Module Federation in React Native by hand is slow and easy to get wro
 - [Build a superapp](#build-a-superapp)
 - [Secure storage with Keychain](#secure-storage-with-keychain)
 - [Native code in Rust](#native-code-in-rust)
+- [Swift Package Manager on iOS](#swift-package-manager-on-ios)
 - [Check before you submit](#check-before-you-submit)
 - [Pick a stack](#pick-a-stack)
 - [What you get](#what-you-get)
@@ -130,6 +131,72 @@ After changing the Rust code, run `build:rust` again, then rebuild the app.
 - **Superapps**: the module goes in the host only. Mini-apps are JS bundles and can't carry native code.
 - **No binding generator**: Rust is called through plain C functions on iOS and JNI on Android, so you can read every line.
 - **Adding your own functions**: follow the steps in `modules/rust-core/README.md`.
+
+## Swift Package Manager on iOS
+
+React Native 0.89+ can use Swift Package Manager (SPM) instead of CocoaPods. It's opt-in: new `rn-cli` projects still start on CocoaPods. Run these from the project folder after installing dependencies:
+
+```bash
+npx react-native spm add --deintegrate   # switch once (removes CocoaPods from the Xcode project, keeps the Podfile)
+npx react-native spm                     # use instead of pod install: after a fresh clone or a React Native upgrade
+npx react-native spm deinit              # switch back to CocoaPods, then run pod install
+```
+
+On SPM, open `ios/<AppName>.xcodeproj` in Xcode. There's no `.xcworkspace`: that file comes from CocoaPods.
+
+### Libraries without SPM support
+
+Every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. Generate one, make two fixes to it, and save it as a patch: it's written inside `node_modules`, so it's gone after the next install otherwise.
+
+**1. Generate it.** On bun, run `bun patch @react-native-async-storage/async-storage` first, so the package can be edited in place.
+
+```bash
+npx react-native spm scaffold
+```
+
+**2. Make two fixes** in `node_modules/@react-native-async-storage/async-storage/Package.swift` (React Native 0.89.0's scaffold gets these wrong for async-storage):
+
+```diff
+-        .library(name: "RNCAsyncStorage", targets: ["RNCAsyncStorage"]),
++        .library(name: "RNCAsyncStorage", targets: ["RNCAsyncStorageSPM"]),
+ ...
+-            name: "RNCAsyncStorage",
++            name: "RNCAsyncStorageSPM",
+ ...
+-.unsafeFlags(["-DFOLLY_NO_CONFIG", ...
++.unsafeFlags(["-DFOLLY_NO_CONFIG", "-DFOLLY_CFG_NO_COROUTINES=1", ...
+```
+
+- **The target rename** fixes `invalid header layout: umbrella header found at ios/RNCAsyncStorage.h`. Xcode shows that as `Missing package product` errors.
+- **The folly flag** fixes `'folly/coro/Coroutine.h' file not found`. CocoaPods adds it to every library, but the scaffold doesn't.
+
+**3. Save it as a patch** with your package manager. The scaffold writes `Package.swift` and `react-native-spm-prefix.h`, and adds a name to the library's `package.json`; the patch needs all three.
+
+**npm** (needs `package-lock.json`):
+
+```bash
+npm i -D patch-package
+npx patch-package @react-native-async-storage/async-storage
+npm pkg set scripts.postinstall="patch-package"
+```
+
+**yarn** (3 or 4) and **pnpm**:
+
+```bash
+yarn patch @react-native-async-storage/async-storage   # or pnpm patch; prints a temporary folder
+cd node_modules/@react-native-async-storage/async-storage
+cp Package.swift react-native-spm-prefix.h package.json <that folder>/
+cd -
+yarn patch-commit -s <that folder>                     # or pnpm patch-commit <that folder>
+```
+
+**bun**:
+
+```bash
+bun patch --commit node_modules/@react-native-async-storage/async-storage
+```
+
+Then run `npx react-native spm` and commit `patches/` and `package.json`. Do the same for any other native library that reports a missing `Package.swift`, and again after upgrading a patched library, since each patch is tied to one version.
 
 ## Check before you submit
 

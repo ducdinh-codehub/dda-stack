@@ -46,6 +46,24 @@ const DLX_PREFIX: Record<PackageManager, string[]> = {
 // would then climb up and rewrite the ancestor's package.json.
 const COREPACK_ENV = { COREPACK_ENABLE_STRICT: '0' };
 
+/**
+ * Yarn 4.18+ quarantines any version published less than a day ago
+ * (npmMinimalAgeGate, YN0016). The RN template pins react-native and its
+ * @react-native/* packages to exact versions, so for the first day after every
+ * RN release both the RN CLI's own `yarn add @react-native-community/template@x`
+ * and our install fail outright. Exempt just those packages; everything else
+ * keeps the age gate. Older yarns (e.g. the 3.6.4 the RN template pins) reject
+ * unknown YARN_* settings, so only pass it to a yarn in `cwd` that knows it.
+ */
+export async function yarnAgeGateEnv(cwd: string): Promise<Record<string, string>> {
+  try {
+    await execa('yarn', ['config', 'get', 'npmPreapprovedPackages'], { cwd, env: COREPACK_ENV });
+    return { YARN_NPM_PREAPPROVED_PACKAGES: 'react-native,@react-native/*,@react-native-community/*' };
+  } catch {
+    return {};
+  }
+}
+
 export async function installDependencies(projectDir: string, pm: PackageManager) {
   if (pm === 'yarn') {
     // Yarn Berry treats the nearest ancestor directory with its own package.json
@@ -73,7 +91,10 @@ export async function installDependencies(projectDir: string, pm: PackageManager
     all: true,
     // Under CI, Yarn Berry defaults to immutable installs and refuses to write
     // a lockfile — but a freshly generated project has none yet (YN0028).
-    env: pm === 'yarn' ? { ...COREPACK_ENV, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } : COREPACK_ENV,
+    env:
+      pm === 'yarn'
+        ? { ...COREPACK_ENV, ...(await yarnAgeGateEnv(projectDir)), YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' }
+        : COREPACK_ENV,
   });
 }
 
@@ -100,12 +121,14 @@ export async function runDlx(
     // visible and answerable, instead of hanging on unreadable/unanswerable
     // piped stdin. Only opt into this where that's a known possibility.
     interactive?: boolean;
+    env?: Record<string, string>;
   },
 ) {
   const [prefixCmd, ...prefixArgs] = DLX_PREFIX[pm];
   await execa(prefixCmd, [...prefixArgs, ...pkgAndArgs], {
     cwd,
     timeout: opts?.timeout,
+    env: opts?.env,
     ...(opts?.interactive ? { stdio: 'inherit' } : { all: true }),
   });
 }

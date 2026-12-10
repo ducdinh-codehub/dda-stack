@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
@@ -6,6 +7,20 @@ import { installDependencies, formatRunCommand, formatCommandError, type Package
 import { question, spinner } from './theme.js';
 import { reportError } from './errorReport.js';
 import { scanApp } from './check.js';
+import { reactNativeMinor } from './reanimated.js';
+
+/** RN 0.89 ships an opt-in Swift Package Manager setup (`npx react-native spm`) beside CocoaPods. */
+const MIN_SPM_REACT_NATIVE_MINOR = 89;
+
+function supportsSpm(projectDir: string): boolean {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'));
+    const minor = reactNativeMinor(pkg.dependencies?.['react-native'] ?? '');
+    return minor !== undefined && minor >= MIN_SPM_REACT_NATIVE_MINOR;
+  } catch {
+    return false;
+  }
+}
 
 export interface FinishedProject {
   dir: string;
@@ -89,6 +104,16 @@ export async function maybeInstallAndFinish(
       lines.push(
         '  cd ios && bundle install && bundle exec pod install && cd ..  # run once, and again after adding native deps',
       );
+      // Superapp hosts stay on CocoaPods: Re.Pack isn't known to work under SPM.
+      if (framework === 'rn-cli' && supportsSpm(project.dir)) {
+        lines.push(
+          pc.dim('  # Or use Swift Package Manager instead of CocoaPods (opt-in, RN 0.89+):'),
+          pc.dim('  #   npx react-native spm add --deintegrate  # switch once; then `npx react-native spm` replaces pod install'),
+          pc.dim('  #   npx react-native spm deinit             # switch back; then pod install again'),
+          pc.dim('  #   On SPM, open ios/*.xcodeproj (no .xcworkspace). async-storage needs a scaffolded Package.swift'),
+          pc.dim('  #   saved as a patch: https://github.com/ducdinh-codehub/dda-stack#swift-package-manager-on-ios'),
+        );
+      }
     }
     // Expo superapp's ios/android scripts don't start a bundler (--no-bundler).
     const note = framework === 'expo-superapp' ? '  # in another terminal' : '';

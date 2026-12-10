@@ -8,6 +8,7 @@ import { initReactNativeCli } from './nativeInit.js';
 import { spinner } from './theme.js';
 import { addReanimatedForReactNative } from './reanimated.js';
 import { addKeychain } from './keychain.js';
+import { excludeSpmBuildFromTsconfig } from './spm.js';
 
 /**
  * NativeWind needs reanimated + worklets, whose versions depend on the
@@ -46,6 +47,8 @@ export async function buildRnCliApp(opts: {
   /** Starting values for some of `keychainKeys`, written to .env. */
   keychainValues: Record<string, string>;
   reactNativeVersion?: string;
+  /** Adds scripts/spm-overrides.js; the SPM switch itself runs after installing (see spm.ts). */
+  useSpm?: boolean;
 }) {
   // Spinner is safe here: the generator's own output is captured, not streamed,
   // so there's nothing else writing to the terminal for it to fight with.
@@ -70,5 +73,9 @@ export async function buildRnCliApp(opts: {
   }
   if (opts.keychainKeys.length > 0) {
     addKeychain(opts.destDir, opts.keychainKeys, opts.keychainValues, opts.vars);
+  }
+  if (opts.useSpm) {
+    overlayTemplate(path.join(TEMPLATES_ROOT, 'spm', 'overlay'), opts.destDir, opts.vars);
+    excludeSpmBuildFromTsconfig(opts.destDir);
   }
 }

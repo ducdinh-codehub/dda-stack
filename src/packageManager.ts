@@ -133,7 +133,7 @@ export async function runDlx(
   });
 }
 
-async function isCommandAvailable(cmd: string): Promise<boolean> {
+export async function isCommandAvailable(cmd: string): Promise<boolean> {
   try {
     await execa(process.platform === 'win32' ? 'where' : 'which', [cmd]);
     return true;

@@ -26,6 +26,7 @@ export interface CliOptions {
   /** From --keychain-value key=value; checked against the keys in prompts.ts. */
   keychainValues?: Record<string, string>;
   useRustModule?: boolean;
+  useSpm?: boolean;
   install?: boolean;
   scan?: boolean;
   yes: boolean;
@@ -55,6 +56,7 @@ Options:
   --keychain-value <k=v> Starting value for a key, saved to .env (repeatable).
                          Ends up in the JS bundle and your shell history — dev/test only
   --[no-]rust-module     Add a local Expo module written in Rust (expo and expo-superapp)
+  --[no-]spm             iOS with Swift Package Manager instead of CocoaPods (rn-cli, RN 0.89+)
   --[no-]install         Install dependencies after scaffolding
   --[no-]scan            Scan the new project for App Store / Play rejection risks
   -y, --yes              Use defaults for anything not passed instead of asking
@@ -113,6 +115,8 @@ export function parseCliArgs(argv: string[]): CliOptions {
         'keychain-value': { type: 'string', multiple: true },
         'rust-module': { type: 'boolean' },
         'no-rust-module': { type: 'boolean' },
+        spm: { type: 'boolean' },
+        'no-spm': { type: 'boolean' },
         install: { type: 'boolean' },
         'no-install': { type: 'boolean' },
         scan: { type: 'boolean' },
@@ -176,6 +180,12 @@ export function parseCliArgs(argv: string[]): CliOptions {
     throw new CliArgsError('--rust-module needs --stack expo or --stack expo-superapp');
   }
 
+  const useSpm = toggle('spm', values.spm, values['no-spm']);
+  if (useSpm && framework !== 'rn-cli') {
+    // Superapp hosts stay on CocoaPods (Re.Pack isn't known to work under SPM), and Expo has its own prebuild.
+    throw new CliArgsError('--spm needs --stack rn-cli');
+  }
+
   let useKeychain = toggle('keychain', values.keychain, values['no-keychain']);
   let keychainKeys: string[] | undefined;
   if (values['keychain-keys'] !== undefined) {
@@ -210,6 +220,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     keychainKeys,
     keychainValues,
     useRustModule,
+    useSpm,
     install: toggle('install', values.install, values['no-install']),
     scan: toggle('scan', values.scan, values['no-scan']),
     yes: values.yes ?? false,

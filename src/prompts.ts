@@ -15,6 +15,7 @@ import { expoSuperappRepackVersions, MIN_EXPO_SUPERAPP_SDK } from './expoSuperap
 import { getXcodeToolchain, isXcodeTooOldForExpoSdk } from './xcode.js';
 import { cliVersion } from './version.js';
 import { DEFAULT_KEYCHAIN_KEYS, keychainKeyProblem, keychainValueProblem } from './keychain.js';
+import { MIN_SPM_REACT_NATIVE_MINOR, reactNativeSupportsSpm } from './spm.js';
 import type { CliOptions } from './args.js';
 import pc from 'picocolors';
 
@@ -37,6 +38,8 @@ export interface AnswerSet {
   keychainValues: Record<string, string>;
   /** Expo and Expo superapp (host only): adds modules/rust-core, an Expo module written in Rust. */
   useRustModule: boolean;
+  /** RN CLI 0.89+: iOS uses Swift Package Manager instead of CocoaPods. */
+  useSpm: boolean;
   stateManagement: StateManagement;
   /** Superapp only: the exact @callstack/repack version both host and sub-app install. */
   repackVersion?: string;
@@ -272,6 +275,27 @@ export async function runPrompts(opts: CliOptions): Promise<AnswerSet> {
           ));
   }
 
+  // RN CLI only (args.ts rejects --spm elsewhere): React Native's SPM setup starts at 0.89.
+  let useSpm = false;
+  if (framework === 'rn-cli' && reactNativeVersion) {
+    if (!reactNativeSupportsSpm(reactNativeVersion)) {
+      if (opts.useSpm) invalidFlag(`--spm needs React Native 0.${MIN_SPM_REACT_NATIVE_MINOR} or newer`);
+    } else {
+      useSpm =
+        opts.useSpm ??
+        (opts.yes
+          ? false
+          : answered(
+              await p.confirm({
+                message: question(
+                  'Use Swift Package Manager instead of CocoaPods for iOS? (New in React Native 0.89 and opt-in — libraries without SPM support are patched for you.)',
+                ),
+                initialValue: false,
+              }),
+            ));
+    }
+  }
+
   return {
     projectName,
     projectSlug: toSlug(projectName),
@@ -282,6 +306,7 @@ export async function runPrompts(opts: CliOptions): Promise<AnswerSet> {
     keychainKeys,
     keychainValues,
     useRustModule,
+    useSpm,
     stateManagement,
     expoSdk,
     expoRouter,

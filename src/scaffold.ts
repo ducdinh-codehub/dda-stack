@@ -18,6 +18,7 @@ const RENAME_MAP: Record<string, string> = {
   env: '.env',
   'env.example': '.env.example',
   prettierignore: '.prettierignore',
+  eslintignore: '.eslintignore',
 };
 
 /** Files an overlay never touches even when present in the template (native-generated, don't clobber). */

@@ -134,7 +134,21 @@ After changing the Rust code, run `build:rust` again, then rebuild the app.
 
 ## Swift Package Manager on iOS
 
-React Native 0.89+ can use Swift Package Manager (SPM) instead of CocoaPods. It's opt-in: new `rn-cli` projects still start on CocoaPods. Run these from the project folder after installing dependencies:
+React Native 0.89+ can use Swift Package Manager (SPM) instead of CocoaPods. It's opt-in. Say yes when the CLI asks, or pass `--spm`:
+
+```bash
+npx create-dda-stack@latest my-app --stack rn-cli --spm
+```
+
+After installing dependencies, the CLI moves iOS to SPM and fixes the libraries that don't support it yet. It needs macOS and CocoaPods: either `pod` on your PATH or the project's Gemfile. Then:
+
+- **Open `ios/<AppName>.xcodeproj`** in Xcode, or run `npm run ios`. There's no `.xcworkspace`: that file comes from CocoaPods.
+- **After a fresh clone or a React Native upgrade**, run `npx react-native spm` where you'd run `pod install`.
+- **Commit `ios/spm-overrides/`.** It holds a `Package.swift` for each library that doesn't ship one (e.g. async-storage). The project's `postinstall` copies them back into `node_modules` after every install.
+- **After upgrading one of those libraries, or adding one that SPM says is missing a `Package.swift`**, run `node scripts/spm-overrides.js save` and commit the result.
+- **To go back to CocoaPods**, run `npx react-native spm deinit`, then `cd ios && bundle exec pod install`.
+
+To switch an existing project by hand, run these from the project folder after installing dependencies:
 
 ```bash
 npx react-native spm add --deintegrate   # switch once (removes CocoaPods from the Xcode project, keeps the Podfile)
@@ -142,11 +156,9 @@ npx react-native spm                     # use instead of pod install: after a f
 npx react-native spm deinit              # switch back to CocoaPods, then run pod install
 ```
 
-On SPM, open `ios/<AppName>.xcodeproj` in Xcode. There's no `.xcworkspace`: that file comes from CocoaPods.
-
 ### Libraries without SPM support
 
-Every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. Generate one, make two fixes to it, and save it as a patch: it's written inside `node_modules`, so it's gone after the next install otherwise.
+When you switch by hand, every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. Generate one, make two fixes to it, and save it as a patch: it's written inside `node_modules`, so it's gone after the next install otherwise.
 
 **1. Generate it.** On bun, run `bun patch @react-native-async-storage/async-storage` first, so the package can be edited in place.
 
@@ -264,6 +276,7 @@ npx create-dda-stack@latest my-app --stack expo --state zustand --pm pnpm --yes
 | `--keychain-keys` | Pick your own keys, e.g. `auth_token,api_key` |
 | `--keychain-value` | Set a key's value now, e.g. `auth_token=dev-token` (repeat for more keys) |
 | `--rust-module` | Add a native module written in Rust (`expo` and `expo-superapp` only) |
+| `--spm` | iOS with Swift Package Manager instead of CocoaPods (`rn-cli`, React Native 0.89+) |
 | `--no-install` | Skip installing dependencies |
 | `--yes` | Use defaults for anything not set |
 

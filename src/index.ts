@@ -193,9 +193,10 @@ async function main() {
       stateManagement: answers.stateManagement,
       keychainKeys: answers.keychainKeys,
     keychainValues: answers.keychainValues,
+      useSpm: answers.useSpm,
     });
 
-    await finish([{ dir: destDir, label: answers.projectSlug }]);
+    await finish([{ dir: destDir, label: answers.projectSlug, spm: answers.useSpm }]);
     return;
   }
 

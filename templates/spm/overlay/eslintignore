@@ -1,0 +1,2 @@
+# React Native's SPM setup links native libraries' source folders in here.
+ios/build/

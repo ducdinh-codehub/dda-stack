@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import * as p from '@clack/prompts';
 import pc from 'picocolors';
@@ -7,26 +6,15 @@ import { installDependencies, formatRunCommand, formatCommandError, type Package
 import { question, spinner } from './theme.js';
 import { reportError } from './errorReport.js';
 import { scanApp } from './check.js';
-import { reactNativeMinor } from './reanimated.js';
-
-/** RN 0.89 ships an opt-in Swift Package Manager setup (`npx react-native spm`) beside CocoaPods. */
-const MIN_SPM_REACT_NATIVE_MINOR = 89;
-
-function supportsSpm(projectDir: string): boolean {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf8'));
-    const minor = reactNativeMinor(pkg.dependencies?.['react-native'] ?? '');
-    return minor !== undefined && minor >= MIN_SPM_REACT_NATIVE_MINOR;
-  } catch {
-    return false;
-  }
-}
+import { MANUAL_SPM_STEPS, projectSupportsSpm, setupSpm } from './spm.js';
 
 export interface FinishedProject {
   dir: string;
   label: string;
   /** Has modules/rust-core, which must be compiled before the native build. */
   rustModule?: boolean;
+  /** rn-cli with --spm: move iOS from CocoaPods to Swift Package Manager after installing. */
+  spm?: boolean;
 }
 
 export async function maybeInstallAndFinish(
@@ -48,6 +36,8 @@ export async function maybeInstallAndFinish(
     }));
   const installed = !p.isCancel(shouldInstall) && shouldInstall;
 
+  // Projects whose SPM setup ran; the rest get the manual steps.
+  const spmDone = new Set<FinishedProject>();
   if (installed) {
     for (const project of projects) {
       // Spinner is safe here too — see the comment in buildRnCliApp above.
@@ -56,6 +46,7 @@ export async function maybeInstallAndFinish(
       try {
         await installDependencies(project.dir, pm);
         s.stop(`Dependencies installed in ${project.label}`);
+        if (project.spm && (await setupSpm(project.dir, project.label))) spmDone.add(project);
       } catch (err) {
         s.stop(`Install failed in ${project.label}`);
         p.log.error(formatCommandError(err));
@@ -100,18 +91,21 @@ export async function maybeInstallAndFinish(
       );
     } else if (framework === 'expo') {
       lines.push('  npx expo prebuild  # generates native ios/ and android/ — run once before building natively');
+    } else if (project.spm) {
+      if (!spmDone.has(project)) lines.push(...MANUAL_SPM_STEPS.map(step => `  ${step}`));
+      lines.push(
+        "  # iOS uses Swift Package Manager: open ios/*.xcodeproj (there's no .xcworkspace).",
+        '  # After a fresh clone or a React Native upgrade, run npx react-native spm (instead of pod install).',
+      );
     } else {
       lines.push(
         '  cd ios && bundle install && bundle exec pod install && cd ..  # run once, and again after adding native deps',
       );
       // Superapp hosts stay on CocoaPods: Re.Pack isn't known to work under SPM.
-      if (framework === 'rn-cli' && supportsSpm(project.dir)) {
+      if (framework === 'rn-cli' && projectSupportsSpm(project.dir)) {
         lines.push(
-          pc.dim('  # Or use Swift Package Manager instead of CocoaPods (opt-in, RN 0.89+):'),
-          pc.dim('  #   npx react-native spm add --deintegrate  # switch once; then `npx react-native spm` replaces pod install'),
-          pc.dim('  #   npx react-native spm deinit             # switch back; then pod install again'),
-          pc.dim('  #   On SPM, open ios/*.xcodeproj (no .xcworkspace). async-storage needs a scaffolded Package.swift'),
-          pc.dim('  #   saved as a patch: https://github.com/ducdinh-codehub/dda-stack#swift-package-manager-on-ios'),
+          pc.dim('  # Prefer Swift Package Manager over CocoaPods (RN 0.89+)? Create the project with --spm, or see'),
+          pc.dim('  # https://github.com/ducdinh-codehub/dda-stack#swift-package-manager-on-ios'),
         );
       }
     }

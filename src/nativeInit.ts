@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { runDlx } from './packageManager.js';
+import { runDlx, yarnAgeGateEnv } from './packageManager.js';
 import type { PackageManager } from './packageManager.js';
 
 /**
@@ -60,7 +60,11 @@ export async function initReactNativeCli(
     // if it ever shows an interactive prompt we can't relay (e.g. an "already
     // exists" confirmation — not expected here since callers check the target
     // directory is empty first, but this bounds it instead of hanging forever).
-    { timeout: 60_000 },
+    {
+      timeout: 60_000,
+      // With `--pm yarn` the RN CLI fetches its template via `yarn add`.
+      env: pm === 'yarn' ? await yarnAgeGateEnv(scratchParent) : undefined,
+    },
   );
   fs.rmSync(scratchParent, { recursive: true, force: true });
 }

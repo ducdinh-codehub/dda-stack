@@ -146,40 +146,53 @@ On SPM, open `ios/<AppName>.xcodeproj` in Xcode. There's no `.xcworkspace`: that
 
 ### Libraries without SPM support
 
-Every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. `npx react-native spm scaffold` generates it, but inside `node_modules`, so it's gone after the next install. Save it as a patch with your package manager:
+Every native library needs a `Package.swift`. `@react-native-async-storage/async-storage`, which the template includes, doesn't ship one, so SPM stops with `Package.swift is missing for library ...`. Generate one, make two fixes to it, and save it as a patch: it's written inside `node_modules`, so it's gone after the next install otherwise.
+
+**1. Generate it.** On bun, run `bun patch @react-native-async-storage/async-storage` first, so the package can be edited in place.
+
+```bash
+npx react-native spm scaffold
+```
+
+**2. Make two fixes** in `node_modules/@react-native-async-storage/async-storage/Package.swift` (React Native 0.89.0's scaffold gets these wrong for async-storage):
+
+```diff
+-        .library(name: "RNCAsyncStorage", targets: ["RNCAsyncStorage"]),
++        .library(name: "RNCAsyncStorage", targets: ["RNCAsyncStorageSPM"]),
+ ...
+-            name: "RNCAsyncStorage",
++            name: "RNCAsyncStorageSPM",
+ ...
+-.unsafeFlags(["-DFOLLY_NO_CONFIG", ...
++.unsafeFlags(["-DFOLLY_NO_CONFIG", "-DFOLLY_CFG_NO_COROUTINES=1", ...
+```
+
+- **The target rename** fixes `invalid header layout: umbrella header found at ios/RNCAsyncStorage.h`. Xcode shows that as `Missing package product` errors.
+- **The folly flag** fixes `'folly/coro/Coroutine.h' file not found`. CocoaPods adds it to every library, but the scaffold doesn't.
+
+**3. Save it as a patch** with your package manager. The scaffold writes `Package.swift` and `react-native-spm-prefix.h`, and adds a name to the library's `package.json`; the patch needs all three.
 
 **npm** (needs `package-lock.json`):
 
 ```bash
-npx react-native spm scaffold
 npm i -D patch-package
 npx patch-package @react-native-async-storage/async-storage
 npm pkg set scripts.postinstall="patch-package"
 ```
 
-**yarn** (3 or 4):
+**yarn** (3 or 4) and **pnpm**:
 
 ```bash
-npx react-native spm scaffold
-yarn patch @react-native-async-storage/async-storage   # prints a temporary folder
-cp node_modules/@react-native-async-storage/async-storage/Package.swift <that folder>/
-yarn patch-commit -s <that folder>
-```
-
-**pnpm**:
-
-```bash
-npx react-native spm scaffold
-pnpm patch @react-native-async-storage/async-storage   # prints a temporary folder
-cp node_modules/@react-native-async-storage/async-storage/Package.swift <that folder>/
-pnpm patch-commit <that folder>
+yarn patch @react-native-async-storage/async-storage   # or pnpm patch; prints a temporary folder
+cd node_modules/@react-native-async-storage/async-storage
+cp Package.swift react-native-spm-prefix.h package.json <that folder>/
+cd -
+yarn patch-commit -s <that folder>                     # or pnpm patch-commit <that folder>
 ```
 
 **bun**:
 
 ```bash
-bun patch @react-native-async-storage/async-storage    # makes the package editable in place
-npx react-native spm scaffold
 bun patch --commit node_modules/@react-native-async-storage/async-storage
 ```
 

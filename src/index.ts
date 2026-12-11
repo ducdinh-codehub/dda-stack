@@ -14,6 +14,7 @@ import { maybeInstallAndFinish, type FinishedProject } from './finish.js';
 import { runAddMiniApp } from './addMiniApp.js';
 import { runCheck } from './check.js';
 import { alignWithExpoSdk } from './expoDeps.js';
+import { addRnEasyAi, type AiFeature } from './rnEasyAi.js';
 import { finishExpoRouterSetup } from './expoRouter.js';
 import { getXcodeToolchain, isXcodeTooOldForExpoSdk } from './xcode.js';
 import { reportError, setReportAnswers, throwIfForcedError } from './errorReport.js';
@@ -45,6 +46,7 @@ async function buildExpoApp(opts: {
   /** Starting values for some of `keychainKeys`, written to .env. */
   keychainValues: Record<string, string>;
   useRustModule: boolean;
+  aiFeatures: AiFeature[];
   expoRouter: ExpoRouter;
   pm: PackageManager;
 }) {
@@ -82,6 +84,9 @@ async function buildExpoApp(opts: {
   }
   if (opts.useRustModule) {
     overlayTemplate(path.join(TEMPLATES_ROOT, 'rust-module', 'overlay'), opts.destDir, opts.vars);
+  }
+  if (opts.aiFeatures.length > 0) {
+    addRnEasyAi(opts.destDir, opts.aiFeatures, opts.vars, { expoRouter: useExpoRouter });
   }
   if (useExpoRouter) {
     finishExpoRouterSetup(opts.destDir, {
@@ -165,6 +170,7 @@ async function main() {
       keychainKeys: answers.keychainKeys,
       keychainValues: answers.keychainValues,
       useRustModule: answers.useRustModule,
+      aiFeatures: answers.aiFeatures,
       // runPrompts always sets it for expo.
       expoRouter: answers.expoRouter!,
       pm,

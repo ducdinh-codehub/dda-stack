@@ -16,6 +16,7 @@ import { getXcodeToolchain, isXcodeTooOldForExpoSdk } from './xcode.js';
 import { cliVersion } from './version.js';
 import { DEFAULT_KEYCHAIN_KEYS, keychainKeyProblem, keychainValueProblem } from './keychain.js';
 import { MIN_SPM_REACT_NATIVE_MINOR, reactNativeSupportsSpm } from './spm.js';
+import { AI_FEATURES, MIN_STT_EXPO_SDK, type AiFeature } from './rnEasyAi.js';
 import type { CliOptions } from './args.js';
 import pc from 'picocolors';
 
@@ -40,6 +41,8 @@ export interface AnswerSet {
   useRustModule: boolean;
   /** RN CLI 0.89+: iOS uses Swift Package Manager instead of CocoaPods. */
   useSpm: boolean;
+  /** Expo only: rn-easy-ai (on-device AI) features, each with a demo on an AI tab. Empty for none. */
+  aiFeatures: AiFeature[];
   stateManagement: StateManagement;
   /** Superapp only: the exact @callstack/repack version both host and sub-app install. */
   repackVersion?: string;
@@ -92,6 +95,12 @@ function validateReactNativeVersionInput(value: string | undefined, example: str
 export async function runPrompts(opts: CliOptions): Promise<AnswerSet> {
   console.log(renderBanner('LET PLAY !', `@dda-stack-${cliVersion}`));
   p.intro('Create playground');
+  p.log.info(
+    [
+      `${pc.bold('New:')} on-device AI demos with rn-easy-ai (text-to-speech, speech-to-text, object detection, chat). ${pc.cyan('https://www.npmjs.com/package/rn-easy-ai')}`,
+      `${pc.yellow('Expo projects only:')} pick the Expo stack, then choose the demos, or pass --stack expo --ai all.`,
+    ].join('\n'),
+  );
 
   const detectedPm = detectPackageManager();
 
@@ -275,6 +284,47 @@ export async function runPrompts(opts: CliOptions): Promise<AnswerSet> {
           ));
   }
 
+  // Expo only (args.ts rejects --ai elsewhere).
+  let aiFeatures: AiFeature[] = [];
+  if (framework === 'expo') {
+    const sttTooOld = expoSdk !== undefined && expoSdk < MIN_STT_EXPO_SDK;
+    if (opts.aiFeatures?.includes('stt') && sttTooOld) {
+      invalidFlag(`--ai stt needs Expo SDK ${MIN_STT_EXPO_SDK} or newer (live microphone audio)`);
+    }
+    if (opts.aiFeatures) {
+      aiFeatures = opts.aiFeatures;
+    } else if (!opts.yes) {
+      const wantsAi = answered(
+        await p.confirm({
+          message: question(
+            'Add on-device AI demos with rn-easy-ai? (Text-to-speech, speech-to-text, object detection, chat — runs offline on the phone. Needs a development build, not Expo Go.)',
+          ),
+          initialValue: false,
+        }),
+      );
+      if (wantsAi) {
+        if (sttTooOld) {
+          p.log.info(`Speech-to-text needs Expo SDK ${MIN_STT_EXPO_SDK} or newer, so it isn't offered.`);
+        }
+        const offered = AI_FEATURES.filter(feature => !(feature.value === 'stt' && sttTooOld));
+        // All ticked to start with: a multiselect's Enter submits only what's ticked, and
+        // an untouched list of empty boxes looks like a selection but would add nothing.
+        aiFeatures = answered(
+          await p.multiselect<AiFeature>({
+            message: question('Which AI demos? (Space to untick one, Enter to confirm)'),
+            options: offered,
+            initialValues: offered.map(feature => feature.value),
+            required: true,
+          }),
+        );
+      }
+    }
+    if (aiFeatures.length > 0) {
+      const labels = AI_FEATURES.filter(feature => aiFeatures.includes(feature.value)).map(feature => feature.label);
+      p.log.info(`AI demos: ${labels.join(', ')} — on the AI tab.`);
+    }
+  }
+
   // RN CLI only (args.ts rejects --spm elsewhere): React Native's SPM setup starts at 0.89.
   let useSpm = false;
   if (framework === 'rn-cli' && reactNativeVersion) {
@@ -307,6 +357,7 @@ export async function runPrompts(opts: CliOptions): Promise<AnswerSet> {
     keychainValues,
     useRustModule,
     useSpm,
+    aiFeatures,
     stateManagement,
     expoSdk,
     expoRouter,

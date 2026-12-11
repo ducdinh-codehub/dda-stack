@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "llama.rn": "~0.12.9"
+  }
+}

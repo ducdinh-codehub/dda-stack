@@ -47,6 +47,7 @@ jobs:
           - { stack: expo, state: redux-toolkit, pm: yarn, extra: --router react-navigation --rust-module }
           # Oldest supported SDK: its expo-router has a different native tabs API.
           - { stack: expo, state: none, pm: pnpm, extra: --expo-sdk 54 }
+          - { stack: expo, state: none, pm: npm, extra: --ai all }
           - { stack: rn-cli, state: none, pm: npm }
           - { stack: rn-cli, state: zustand, pm: pnpm, extra: --nativewind --keychain }
           - { stack: rn-cli, state: redux-toolkit, pm: yarn }

@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "rn-easy-ai": "^0.2.3",
+    "react-native-nitro-modules": "^0.37.0",
+    "expo-file-system": "*"
+  }
+}

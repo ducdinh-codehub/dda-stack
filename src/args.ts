@@ -3,6 +3,7 @@ import type { PackageManager } from './packageManager.js';
 import type { ExpoRouter, Framework, StateManagement } from './prompts.js';
 import { cliVersion } from './version.js';
 import { parseKeychainKeys, parseKeychainValues } from './keychain.js';
+import { AI_FEATURES, type AiFeature } from './rnEasyAi.js';
 
 /**
  * Everything the interactive prompts ask for can also be passed as a flag, so
@@ -27,6 +28,8 @@ export interface CliOptions {
   keychainValues?: Record<string, string>;
   useRustModule?: boolean;
   useSpm?: boolean;
+  /** From --ai <list> / --no-ai (empty). */
+  aiFeatures?: AiFeature[];
   install?: boolean;
   scan?: boolean;
   yes: boolean;
@@ -57,6 +60,8 @@ Options:
                          Ends up in the JS bundle and your shell history — dev/test only
   --[no-]rust-module     Add a local Expo module written in Rust (expo and expo-superapp)
   --[no-]spm             iOS with Swift Package Manager instead of CocoaPods (rn-cli, RN 0.89+)
+  --ai <list>            Add rn-easy-ai on-device AI demos (expo only): all, or any of
+                         tts, stt, detection, llm, e.g. --ai tts,llm. --no-ai for none
   --[no-]install         Install dependencies after scaffolding
   --[no-]scan            Scan the new project for App Store / Play rejection risks
   -y, --yes              Use defaults for anything not passed instead of asking
@@ -88,6 +93,18 @@ function toggle(flag: string, on: boolean | undefined, off: boolean | undefined)
   return undefined;
 }
 
+function parseAiFeatures(value: string): AiFeature[] {
+  const known = AI_FEATURES.map(feature => feature.value);
+  if (value.trim() === 'all') return known;
+  const features = value.split(',').map(feature => feature.trim()).filter(Boolean);
+  const unknown = features.find(feature => !(known as string[]).includes(feature));
+  if (unknown !== undefined || features.length === 0) {
+    throw new CliArgsError(`--ai takes all, or a comma-separated list of: ${known.join(', ')} (got "${value}")`);
+  }
+  // In the order they're listed on the AI tab.
+  return known.filter(feature => features.includes(feature));
+}
+
 export function parseCliArgs(argv: string[]): CliOptions {
   let parsed;
   try {
@@ -117,6 +134,8 @@ export function parseCliArgs(argv: string[]): CliOptions {
         'no-rust-module': { type: 'boolean' },
         spm: { type: 'boolean' },
         'no-spm': { type: 'boolean' },
+        ai: { type: 'string' },
+        'no-ai': { type: 'boolean' },
         install: { type: 'boolean' },
         'no-install': { type: 'boolean' },
         scan: { type: 'boolean' },
@@ -186,6 +205,16 @@ export function parseCliArgs(argv: string[]): CliOptions {
     throw new CliArgsError('--spm needs --stack rn-cli');
   }
 
+  let aiFeatures: AiFeature[] | undefined;
+  if (values.ai !== undefined) {
+    if (values['no-ai']) throw new CliArgsError("--ai and --no-ai can't both be passed");
+    // A bare RN CLI project would need install-expo-modules, which doesn't support React Native 0.88+ yet.
+    if (framework !== 'expo') throw new CliArgsError('--ai needs --stack expo');
+    aiFeatures = parseAiFeatures(values.ai);
+  } else if (values['no-ai']) {
+    aiFeatures = [];
+  }
+
   let useKeychain = toggle('keychain', values.keychain, values['no-keychain']);
   let keychainKeys: string[] | undefined;
   if (values['keychain-keys'] !== undefined) {
@@ -221,6 +250,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     keychainValues,
     useRustModule,
     useSpm,
+    aiFeatures,
     install: toggle('install', values.install, values['no-install']),
     scan: toggle('scan', values.scan, values['no-scan']),
     yes: values.yes ?? false,

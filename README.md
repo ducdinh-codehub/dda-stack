@@ -20,6 +20,7 @@ Setting up Module Federation in React Native by hand is slow and easy to get wro
 - [Build a superapp](#build-a-superapp)
 - [Secure storage with Keychain](#secure-storage-with-keychain)
 - [Native code in Rust](#native-code-in-rust)
+- [On-device AI with rn-easy-ai](#on-device-ai-with-rn-easy-ai)
 - [Swift Package Manager on iOS](#swift-package-manager-on-ios)
 - [Check before you submit](#check-before-you-submit)
 - [Pick a stack](#pick-a-stack)
@@ -131,6 +132,28 @@ After changing the Rust code, run `build:rust` again, then rebuild the app.
 - **Superapps**: the module goes in the host only. Mini-apps are JS bundles and can't carry native code.
 - **No binding generator**: Rust is called through plain C functions on iOS and JNI on Android, so you can read every line.
 - **Adding your own functions**: follow the steps in `modules/rust-core/README.md`.
+
+## On-device AI with rn-easy-ai
+
+Add [rn-easy-ai](https://www.npmjs.com/package/rn-easy-ai) to an Expo app: on-device AI that runs on the phone with no server. Pick the demos when the CLI asks, or pass `--ai`:
+
+```bash
+npx create-dda-stack@latest my-app --stack expo --ai all
+npx create-dda-stack@latest my-app --stack expo --ai tts,llm
+```
+
+You get rn-easy-ai and its peer packages, plus an **AI** tab with a demo for each feature you picked (`src/components/ai/`):
+
+| Feature | Demo |
+| --- | --- |
+| `tts` | Text-to-speech, Vietnamese and English voices |
+| `stt` | Live speech-to-text from the microphone (Expo SDK 58+) |
+| `detection` | Live object detection from the camera (iOS only for now) |
+| `llm` | Local chat with Qwen2.5 via llama.rn (491 MB download on first use) |
+
+- **Development build only**: it's native code, so use `npm run ios` / `npm run android`, not Expo Go.
+- **First run**: the first native build downloads the AI runtime, and each model downloads the first time you use it. After that it works offline.
+- **Expo stack only** for now. On a React Native CLI project, rn-easy-ai needs Expo modules, and `install-expo-modules` doesn't support React Native 0.88+ yet. You can still add it by hand on older versions: see rn-easy-ai's README.
 
 ## Swift Package Manager on iOS
 
@@ -277,6 +300,7 @@ npx create-dda-stack@latest my-app --stack expo --state zustand --pm pnpm --yes
 | `--keychain-value` | Set a key's value now, e.g. `auth_token=dev-token` (repeat for more keys) |
 | `--rust-module` | Add a native module written in Rust (`expo` and `expo-superapp` only) |
 | `--spm` | iOS with Swift Package Manager instead of CocoaPods (`rn-cli`, React Native 0.89+) |
+| `--ai <list>` | Add rn-easy-ai on-device AI demos: `all`, or any of `tts,stt,detection,llm` (`expo` only). `--no-ai` for none |
 | `--no-install` | Skip installing dependencies |
 | `--yes` | Use defaults for anything not set |
 

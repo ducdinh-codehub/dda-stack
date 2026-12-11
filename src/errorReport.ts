@@ -54,6 +54,7 @@ function formatOptions(a: AnswerSet): string {
   if (a.useNativewind) flags.push('--nativewind');
   if (a.useReactotron) flags.push('--reactotron');
   if (a.useSpm) flags.push('--spm');
+  if (a.aiFeatures.length > 0) flags.push(`--ai ${a.aiFeatures.join(',')}`);
   if (a.keychainKeys.length > 0) flags.push(`--keychain-keys ${a.keychainKeys.join(',')}`);
   return flags.join(' ');
 }

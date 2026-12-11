@@ -34,7 +34,9 @@ export async function alignWithExpoSdk(
 ): Promise<{ aligned: string[] } | undefined> {
   let bundled: Record<string, string>;
   try {
-    const res = await fetch(`https://cdn.jsdelivr.net/npm/expo@sdk-${sdk}/bundledNativeModules.json`, {
+    // `expo@<sdk>` (newest release of that major), not the `sdk-<sdk>` dist-tag:
+    // Expo doesn't publish that tag for the newest SDK until the next one ships.
+    const res = await fetch(`https://cdn.jsdelivr.net/npm/expo@${sdk}/bundledNativeModules.json`, {
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return undefined;
